@@ -1,4 +1,4 @@
-![Splunk Enterprise · Authentication Monitoring Lab](assets/banner.png)
+![Splunk Enterprise · Authentication Log Analysis](assets/banner.png)
 
 <p align="center">
   <a href="Documentation/Lab-Setup.md"><strong>Lab setup</strong></a> &nbsp; · &nbsp;
