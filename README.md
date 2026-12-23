@@ -1,64 +1,65 @@
-# Windows Authentication Monitoring with Splunk
+![Windows Security Monitoring with Splunk Enterprise · Windows Server 2022 home lab](assets/banner.png)
 
-I configured a Splunk Universal Forwarder on a Windows Server 2022 domain controller, built a four-panel dashboard in Splunk Enterprise, and tested whether I could trace a failed server unlock through the Windows Security log.
+<p align="center">
+  <a href="Documentation/Lab-Setup.md"><strong>Lab setup</strong></a> &nbsp; · &nbsp;
+  <a href="Documentation/Failed-Logon-Review.md"><strong>Investigation report</strong></a> &nbsp; · &nbsp;
+  <a href="SPL-Queries/03-Dashboard.md"><strong>Dashboard SPL</strong></a> &nbsp; · &nbsp;
+  <a href="Documentation/Troubleshooting.md"><strong>Troubleshooting</strong></a>
+</p>
 
-[Lab architecture](Documentation/Lab-Setup.md) · [Investigation report](Documentation/Failed-Logon-Review.md) · [Dashboard queries](SPL-Queries/03-Dashboard.md) · [Troubleshooting](Documentation/Troubleshooting.md)
+I built a Splunk dashboard to monitor logons on a Windows domain controller. To test the setup, I deliberately entered an incorrect password while unlocking the server, then looked for the failure in Splunk.
 
-## Security dashboard
+<table>
+<tr>
+<td width="62%" valign="middle">
+<a href="Screenshots/05-Security-Monitoring-Dashboard.png"><img src="Screenshots/05-Security-Monitoring-Dashboard.png" width="100%" alt="Splunk dashboard with four panels for security events, logon outcomes and reporting hosts"></a>
+</td>
+<td width="38%" valign="middle">
+<strong>60-minute snapshot</strong>
+<br><br>
+<strong>420</strong> Windows Security events<br>
+<strong>135</strong> successful logons<br>
+<strong>2</strong> failed logons<br>
+<strong>1</strong> reporting host
+<br><br>
+<a href="SPL-Queries/03-Dashboard.md">View panel searches →</a>
+</td>
+</tr>
+</table>
 
-![Windows Security Monitoring dashboard with 420 events, 135 successful logons, 2 failed logons and 1 reporting host](Screenshots/05-Security-Monitoring-Dashboard.png)
+## Investigating a failed unlock
 
-In a **60-minute window**, one server reported **420 Security events**. Of those, 135 were successful logons (4624) and two were failed logons (4625). These counts measure events, so multiple logons can belong to the same user or service.
-
-## Failed logon investigation
-
-I entered an incorrect password while unlocking the server, then signed in successfully. To locate the failed attempt, I searched a 15-minute window around the test.
+I narrowed the search to the 15 minutes around the test and filtered for Windows event **4625**.
 
 ```spl
 index=windows_security EventCode=4625
 ```
 
-**Result** — Splunk returned two failures on `Home_Server`, **2.409 seconds apart**. The search confirmed that failed logons were reaching Splunk. Timing alone could not establish whether both records came from the same unlock attempt.
+| Local time · 23 Dec 2026 | Reporting host | Event | Elapsed |
+| --- | --- | --- | ---: |
+| 14:09:28.669 | `Home_Server` | Failed logon | — |
+| 14:09:31.078 | `Home_Server` | Failed logon | +2.409 s |
 
-![Two Windows 4625 events on Home_Server at 14:09:28.669 and 14:09:31.078](Screenshots/04-Failed-Login-Investigation.png)
+**Finding** — Splunk captured two failures on the test server. Their timing was consistent with the exercise, but the two timestamps alone could not tell me whether one unlock attempt produced both records.
 
-[Review the event timeline and evidence](Documentation/Failed-Logon-Review.md) · [Open the authentication searches](SPL-Queries/02-Authentication.md)
+[Read the investigation report →](Documentation/Failed-Logon-Review.md) &nbsp; · &nbsp; [Compare 4624 and 4625 searches](SPL-Queries/02-Authentication.md)
 
-## Collection and validation
+## Lab evidence
 
-The domain controller sent its Security log over a VirtualBox host-only network to Splunk Enterprise on the Windows host. I checked the incoming records before building the dashboard.
+Select a screenshot to open the full capture. Each search shows its own time range.
 
-| Check | What I verified |
-| --- | --- |
-| [Forwarding](Documentation/Lab-Setup.md) | The VM could reach the receiver on TCP 9997 and events appeared in `windows_security`. |
-| [Event time](Documentation/Troubleshooting.md) | Correcting the VM clock brought new events back into recent searches. |
-| [Field extraction](SPL-Queries/01-Collection.md) | After restoring text output, I could group fresh events by `EventCode`. |
+| Security log ingestion | Event code breakdown | Failed logon results |
+| :---: | :---: | :---: |
+| [![Windows Security log records](Screenshots/02-Windows-Security-Log-Ingestion.png)](Screenshots/02-Windows-Security-Log-Ingestion.png) | [![SPL counts by EventCode](Screenshots/03-SPL-Security-Event-Analysis.png)](Screenshots/03-SPL-Security-Event-Analysis.png) | [![Two 4625 records](Screenshots/04-Failed-Login-Investigation.png)](Screenshots/04-Failed-Login-Investigation.png) |
 
-<details>
-<summary>Event breakdown by Windows event code</summary>
+## Collection and troubleshooting
 
-![Statistics table grouping 108 events by nine event codes in a separate 15-minute search](Screenshots/03-SPL-Security-Event-Analysis.png)
+The Universal Forwarder on the Windows Server 2022 VM sent Security events to Splunk Enterprise on my Windows PC over a VirtualBox host-only network.
 
-This search started later than the failed logon search. Each screenshot reflects its own time range.
+| Problem | Resolution | Verification |
+| --- | --- | --- |
+| Ping worked, but forwarding failed | Scoped an inbound firewall rule to the lab network | TCP 9997 was reachable and events appeared in `windows_security` |
+| Recent searches missed events | Corrected the VM clock | Fresh event timestamps aligned with ingestion time |
+| Events were visible but missing from counts by code | Restored text collection with `renderXml = false` | Fresh records exposed the `EventCode` field |
 
-</details>
-
-<details>
-<summary>Incoming Windows Security logs</summary>
-
-![Windows Security records returned by the destination index](Screenshots/02-Windows-Security-Log-Ingestion.png)
-
-</details>
-
-<details>
-<summary>Splunk Enterprise on the Windows host</summary>
-
-![Splunk Enterprise home screen](Screenshots/01-Splunk-Homepage.png)
-
-</details>
-
-## Configuration
-
-[Security input](Configurations/inputs.conf) · [Example forwarding destination](Configurations/outputs.conf.example) · [Setup and verification steps](Documentation/Lab-Setup.md)
-
-This home lab covers one reporting server and manual event review. The dashboard can be recreated from the [four panel searches](SPL-Queries/03-Dashboard.md).
+[Collection checks](SPL-Queries/01-Collection.md) · [Security input](Configurations/inputs.conf) · [Forwarding example](Configurations/outputs.conf.example) · [Splunk home screen](Screenshots/01-Splunk-Homepage.png)
