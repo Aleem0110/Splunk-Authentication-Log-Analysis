@@ -1,0 +1,6 @@
+# Equivalent example for the lab receiver. The MSI configured the live destination.
+[tcpout]
+defaultGroup = lab_receiver
+
+[tcpout:lab_receiver]
+server = 192.168.56.1:9997
