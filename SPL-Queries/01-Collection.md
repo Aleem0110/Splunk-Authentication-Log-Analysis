@@ -1,6 +1,6 @@
 # Collection searches
 
-Run each block separately in Search & Reporting. Select **Last 60 minutes**. Check the first result for the expected host. The second query selects text records only.
+Run each block separately in Search & Reporting. Use **Last 15 minutes** to check fresh events. The original ingestion screenshot used **All time**. Check the host and source before filtering by event code.
 
 ## Verify incoming formats
 
@@ -16,3 +16,5 @@ index=windows_security sourcetype="WinEventLog:Security"
 | stats count by EventCode
 | sort -count
 ```
+
+The [event breakdown](../Screenshots/03-SPL-Security-Event-Analysis.png) shows 108 events across nine codes in a 15-minute window. Records without an extracted `EventCode` will be absent from this grouping.

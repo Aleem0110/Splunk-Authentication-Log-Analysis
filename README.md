@@ -1,64 +1,64 @@
-# Windows Security Monitoring with Splunk
+# Windows Authentication Monitoring with Splunk
 
-I built a Splunk dashboard to monitor authentication on a Windows Server 2022 domain controller. To test it, I deliberately entered an incorrect password during an unlock attempt and looked for the failure in the Windows Security log.
+I configured a Splunk Universal Forwarder on a Windows Server 2022 domain controller, built a four-panel dashboard in Splunk Enterprise, and tested whether I could trace a failed server unlock through the Windows Security log.
 
-[Investigation notes](Documentation/Failed-Logon-Review.md) · [Dashboard SPL](SPL-Queries/03-Dashboard.md) · [Lab setup](Documentation/Lab-Setup.md)
+[Lab architecture](Documentation/Lab-Setup.md) · [Investigation report](Documentation/Failed-Logon-Review.md) · [Dashboard queries](SPL-Queries/03-Dashboard.md) · [Troubleshooting](Documentation/Troubleshooting.md)
 
-![Splunk dashboard showing 420 security events, 135 successful logons, one reporting host and two failed logons](Screenshots/05-Security-Monitoring-Dashboard.png)
+## Security dashboard
 
-**60-minute snapshot** · The server reported 420 security events. Of those, 135 recorded successful logons and two recorded failures. Windows also logs background activity, so the successful logon count does not measure unique users.
+![Windows Security Monitoring dashboard with 420 events, 135 successful logons, 2 failed logons and 1 reporting host](Screenshots/05-Security-Monitoring-Dashboard.png)
 
-## Investigating the two failures
+In a **60-minute window**, one server reported **420 Security events**. Of those, 135 were successful logons (4624) and two were failed logons (4625). These counts measure events, so multiple logons can belong to the same user or service.
+
+## Failed logon investigation
+
+I entered an incorrect password while unlocking the server, then signed in successfully. To locate the failed attempt, I searched a 15-minute window around the test.
 
 ```spl
 index=windows_security EventCode=4625
 ```
 
-![Search results for Windows Event 4625 showing two failed logon records](Screenshots/04-Failed-Login-Investigation.png)
+**Result** — Splunk returned two failures on `Home_Server`, **2.409 seconds apart**. The search confirmed that failed logons were reaching Splunk. Timing alone could not establish whether both records came from the same unlock attempt.
 
-I checked the event time and reporting host against the test, then reviewed the target account, logon type, failure reason and available source details. I also searched for successful logons (4624) around the same time.
+![Two Windows 4625 events on Home_Server at 14:09:28.669 and 14:09:31.078](Screenshots/04-Failed-Login-Investigation.png)
 
-**Finding** · The controlled failure was visible in Splunk. The screenshot shows two matches, but it does not establish that both came from the test or that a particular success followed either one. For an unexplained failure, I would compare the account and source across nearby events before deciding whether to escalate.
+[Review the event timeline and evidence](Documentation/Failed-Logon-Review.md) · [Open the authentication searches](SPL-Queries/02-Authentication.md)
 
-## Checking the event mix
+## Collection and validation
 
-![SPL statistics grouping Windows Security records by EventCode in a 15-minute search](Screenshots/03-SPL-Security-Event-Analysis.png)
+The domain controller sent its Security log over a VirtualBox host-only network to Splunk Enterprise on the Windows host. I checked the incoming records before building the dashboard.
 
-This search uses a **15-minute window**. Grouping records by `EventCode` helped me see which other events the server was sending. The shorter window explains why the search total differs from the dashboard.
-
-## How events reached Splunk
-
-The Universal Forwarder on the domain controller sent the Security channel over a VirtualBox host-only network to Splunk Enterprise on my Windows PC. The receiver listened on TCP 9997 and stored events in `windows_security`.
+| Check | What I verified |
+| --- | --- |
+| [Forwarding](Documentation/Lab-Setup.md) | The VM could reach the receiver on TCP 9997 and events appeared in `windows_security`. |
+| [Event time](Documentation/Troubleshooting.md) | Correcting the VM clock brought new events back into recent searches. |
+| [Field extraction](SPL-Queries/01-Collection.md) | After restoring text output, I could group fresh events by `EventCode`. |
 
 <details>
-<summary>View the incoming Windows Security events</summary>
+<summary>Event breakdown by Windows event code</summary>
 
-![Windows Security events arriving in the windows_security index](Screenshots/02-Windows-Security-Log-Ingestion.png)
+![Statistics table grouping 108 events by nine event codes in a separate 15-minute search](Screenshots/03-SPL-Security-Event-Analysis.png)
+
+This search started later than the failed logon search. Each screenshot reflects its own time range.
 
 </details>
 
 <details>
-<summary>View the Splunk Enterprise home screen</summary>
+<summary>Incoming Windows Security logs</summary>
 
-![Splunk Enterprise home screen on the Windows host](Screenshots/01-Splunk-Homepage.png)
+![Windows Security records returned by the destination index](Screenshots/02-Windows-Security-Log-Ingestion.png)
 
 </details>
 
-## Troubleshooting missing results
+<details>
+<summary>Splunk Enterprise on the Windows host</summary>
 
-| Symptom | What I checked and changed |
-|---|---|
-| Events appeared in All time but disappeared from recent searches | I compared event time with index time, corrected the server clock and checked fresh events. |
-| Events arrived but filtering by `EventCode` returned no matches | I checked the raw XML, switched the forwarder back to text output and verified that Splunk extracted `EventCode` again. |
+![Splunk Enterprise home screen](Screenshots/01-Splunk-Homepage.png)
 
-## Project files
+</details>
 
-| Explore the lab | What to look for |
-|---|---|
-| [Setup and validation](Documentation/Lab-Setup.md) | Network separation, receiver and input settings |
-| [Configuration examples](Configurations) | Security channel and receiver destination |
-| [Collection checks](SPL-Queries/01-Collection.md) | Reporting host, source format and event distribution |
-| [Authentication searches](SPL-Queries/02-Authentication.md) | Windows events 4624 and 4625 |
-| [Troubleshooting record](Documentation/Troubleshooting.md) | Firewall, clock skew and field extraction |
+## Configuration
 
-**Scope** — A single-source home lab using Splunk Enterprise and manual investigation. The dashboard measures activity within the selected time window.
+[Security input](Configurations/inputs.conf) · [Example forwarding destination](Configurations/outputs.conf.example) · [Setup and verification steps](Documentation/Lab-Setup.md)
+
+This home lab covers one reporting server and manual event review. The dashboard can be recreated from the [four panel searches](SPL-Queries/03-Dashboard.md).

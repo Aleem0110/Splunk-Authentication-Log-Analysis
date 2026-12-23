@@ -1,10 +1,25 @@
-# Failed logon review · Windows Event 4625
+# Failed logon investigation
 
-**Question** — Could I find a deliberate sign-in failure in Splunk and distinguish it from the background authentication activity on the same server?
+**23 December 2026 · Windows Server 2022 · Security log**
 
-## Method
+I tested whether a failed server unlock would appear in Splunk. I entered an incorrect password and then unlocked the server with the correct password.
 
-I entered an incorrect password during a controlled server unlock test and then signed in with the correct password. I searched for [failed and successful logons](../SPL-Queries/02-Authentication.md) in the same time window and reviewed the failed event.
+## Event timeline
+
+The [failed logon search](../SPL-Queries/02-Authentication.md) covered 14:03:56–14:18:56 in the time displayed by Splunk. The table lists the records in chronological order.
+
+| Time | Host | Event code | Observation |
+| --- | --- | ---: | --- |
+| 14:09:28.669 | `Home_Server` | 4625 | First failed logon in the search window |
+| 14:09:31.078 | `Home_Server` | 4625 | Second failure, 2.409 seconds later |
+
+![Failed logons displayed newest first](../Screenshots/04-Failed-Login-Investigation.png)
+
+## Assessment
+
+The search confirmed that Splunk received failed logon events during the controlled test. Both records came from the same reporting server. The collapsed rows do not show the target account or source address, so the screenshot alone cannot tie both events to one attempt or establish malicious activity.
+
+## How I reviewed the events
 
 | Evidence | How I interpreted it |
 |---|---|
@@ -14,19 +29,6 @@ I entered an incorrect password during a controlled server unlock test and then 
 | Logon Type | Checked how the request reached Windows |
 | Workstation and Source Network Address | Looked for origin information where Windows supplied it |
 
-## Finding
+For an unexplained failure, I would compare the account, source and logon type with nearby 4624 records. A successful logon on the same server could belong to a different session.
 
-The test produced searchable authentication failures. The dashboard captured **two failed logon events** across one reporting host. The exercise explains an expected failure. The aggregate count alone cannot establish that both records came from that test, or that a specific success followed either failure.
-
-**Assessment** — Expected lab activity for the deliberate attempt. The capture provides insufficient evidence to classify either count as an attack. An unexplained failure would warrant reviewing nearby attempts for the same account, source and logon type before drawing a conclusion.
-
-## Dashboard snapshot
-
-| Rolling 60-minute panel | Value | Interpretation |
-|---|---:|---|
-| Total Security Events | 420 | All matching events in the index |
-| Successful Logons | 135 | Records with EventCode 4624, including possible service activity |
-| Failed Logons | 2 | Records with EventCode 4625 |
-| Monitored Hosts | 1 | Distinct hosts reporting during this window |
-
-The logon panels cover a subset of the total. Counts change as the window moves. Historical XML records without an extracted EventCode can contribute to the total while being absent from the logon panels.
+The [dashboard](../README.md) uses a separate rolling 60-minute window. Matching counts across the two views do not establish that they contain the same records.
