@@ -1,4 +1,4 @@
-![Windows Security Monitoring with Splunk Enterprise · Windows Server 2022 home lab](assets/banner.png)
+![Splunk Enterprise · Authentication Monitoring Lab](assets/banner.png)
 
 <p align="center">
   <a href="Documentation/Lab-Setup.md"><strong>Lab setup</strong></a> &nbsp; · &nbsp;
